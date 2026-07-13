@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "common",
     "contracts/registry",
+    "contracts/splitter",
 ]
 
 [workspace.package]
@@ -14,6 +15,7 @@ repository = "https://github.com/your-org/creatorpesa-contracts"
 [workspace.dependencies]
 soroban-sdk = "25.3.1"
 creatorpesa-common = { path = "common" }
+creatorpesa-splitter = { path = "contracts/splitter" }
 
 # Soroban wasm contracts must stay small and deterministic; this profile
 # mirrors what `stellar contract build` / soroban-examples expect.
