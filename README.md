@@ -1,6 +1,6 @@
 # CreatorPesa Contracts
 
-[![Contract CI](https://github.com/your-org/creatorpesa-contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/creatorpesa-contracts/actions/workflows/ci.yml)
+[![Contract CI](https://github.com/CreatorPesa/Contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/CreatorPesa/Contracts/actions/workflows/ci.yml)
 
 Soroban smart contracts written in Rust powering CreatorPesa's decentralized core — sponsor/creator escrow with a dispute window, an atomic Payment Splitter, and a public, verifier-writable Creator Registry.
 
@@ -273,7 +273,7 @@ MIT
 
 ## Support
 
-- GitHub Issues: [Create an issue](https://github.com/your-org/creatorpesa-contracts/issues)
+- GitHub Issues: [Create an issue](https://github.com/CreatorPesa/Contracts/issues)
 - Stellar Discord: https://discord.gg/stellar
 - Stellar Developers: https://developers.stellar.org
 
