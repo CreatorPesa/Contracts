@@ -1,0 +1,12 @@
+services:
+  stellar:
+    image: stellar/quickstart:testing
+    container_name: creatorpesa-stellar-local
+    command: --local --enable-soroban-rpc
+    ports:
+      - "8000:8000" # Horizon + Soroban RPC + Friendbot
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
