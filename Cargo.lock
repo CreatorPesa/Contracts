@@ -306,6 +306,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "creatorpesa-escrow"
+version = "0.1.0"
+dependencies = [
+ "creatorpesa-common",
+ "creatorpesa-splitter",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "creatorpesa-registry"
+version = "0.1.0"
+dependencies = [
+ "creatorpesa-common",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "creatorpesa-splitter"
+version = "0.1.0"
+dependencies = [
+ "creatorpesa-common",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "crypto-bigint"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
