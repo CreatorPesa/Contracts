@@ -8,21 +8,22 @@ This repo implements the on-chain `contracts` layer of CreatorPesa. `frontend` a
 
 ## Implementation Status
 
-This is an intentional **~60% scaffold**: all three contracts have complete storage/error/event design and working core logic for their primary lifecycle, backed by a real, currently-passing test suite (26 tests) and a clean `cargo clippy -D warnings` / `cargo fmt --check`. What's explicitly deferred to a follow-up pass is marked `todo!()` in the code with a doc comment, not silently missing:
+This is an intentional **~70% scaffold**: all three contracts have complete storage/error/event design and working core logic for their primary lifecycle plus key rotation, backed by a real, currently-passing test suite (34 tests) and a clean `cargo clippy -D warnings` / `cargo fmt --check`. What's explicitly deferred to a follow-up pass is marked `todo!()` in the code with a doc comment, not silently missing:
 
 | Area | Status |
 |------|--------|
 | Escrow: `fund`, `attest_delivery`, `raise_dispute`, `release`, `resolve_dispute`, `refund`, `get_deal` | ✅ Implemented + tested |
+| Escrow: `set_verifier` (key rotation) | ✅ Implemented + tested — single-step, current verifier signs |
 | Escrow: `resolve_by_agreement` (mutual sponsor+creator resolution) | ⏳ Stub — needs an on-chain multi-sig design decision |
-| Escrow: `set_verifier` (key rotation) | ⏳ Stub — needs single-step vs. propose/accept decision |
-| Splitter: `configure_splits`, `distribute`, `get_split_config` | ✅ Implemented + tested |
-| Splitter: `remove_splits` | ⏳ Stub |
+| Splitter: `configure_splits`, `distribute`, `get_split_config`, `remove_splits` | ✅ Implemented + tested |
 | Registry: `initialize`, `register_creator`, `get_creator`, `is_verified` | ✅ Implemented + tested |
-| Registry: `set_verifier` (key rotation) | ⏳ Stub |
+| Registry: `set_verifier` (key rotation) | ✅ Implemented + tested — single-step, current verifier signs |
 | Escrow ↔ Registry coupling (require verified creator to fund a deal) | ⏳ Not built — deliberate scope cut for this pass |
 | Adversarial tests (reentrancy patterns, split fuzzing, dispute-timing races) | ⏳ Not built — only happy-path + core auth/validation failures are covered |
 | Deploy scripts wired to real networks / tracked per-environment addresses | ⏳ Placeholder shape only (`scripts/deploy.sh`) |
 | External audit | ⏳ Not done — required before mainnet funds exceed testnet scale |
+
+**Key rotation is single-step, not propose/accept**: the current verifier signs `set_verifier(current, new)` and `new` takes over immediately. A typo'd `new` address has no on-chain recovery path — callers must double-check it off-chain before submitting. Two-step (propose/accept) rotation is real future hardening, deferred to keep this pass's storage layout unchanged.
 
 ## Overview
 
@@ -155,12 +156,12 @@ sequenceDiagram
 | `resolve_dispute(deal_id, arbiter, creator_bps)` | arbiter | ✅ |
 | `refund(deal_id, arbiter)` | arbiter | ✅ |
 | `get_deal(deal_id) -> Deal` | none (read) | ✅ |
+| `set_verifier(current, new)` | current verifier | ✅ |
 | `resolve_by_agreement(deal_id, sponsor, creator)` | — | ⏳ stub |
-| `set_verifier(current, new)` | — | ⏳ stub |
 
 **Errors**: `NotInitialized`, `AlreadyInitialized`, `NotVerifier`, `NotArbiter`, `NotSponsorOrCreator`, `InvalidAmount`, `InvalidArbiter`, `DealNotFound`, `InvalidDealStatus`, `DisputeWindowActive`, `DisputeWindowClosed`, `InvalidSplitBps`, `Overflow`.
 
-**Events**: `DealFunded`, `DeliveryAttested`, `DisputeRaised`, `DealReleased`, `DealResolved`, `DealRefunded`.
+**Events**: `DealFunded`, `DeliveryAttested`, `DisputeRaised`, `DealReleased`, `DealResolved`, `DealRefunded`, `VerifierRotated`.
 
 ### Payment Splitter (`contracts/splitter`)
 
@@ -169,13 +170,13 @@ sequenceDiagram
 | `configure_splits(creator, shares)` | creator | ✅ |
 | `distribute(depositor, token, creator, amount)` | permissionless (pulls via depositor's allowance) | ✅ |
 | `get_split_config(creator) -> SplitConfig` | none (read) | ✅ |
-| `remove_splits(creator)` | — | ⏳ stub |
+| `remove_splits(creator)` | creator | ✅ |
 
 Shares must be non-empty, contain no duplicate recipients, no zero-bps entries, at most `MAX_SPLIT_SHARES` (10) recipients, and sum to exactly 10,000 bps. `distribute` assigns integer-division dust to the last share so the full amount is always accounted for.
 
 **Errors**: `InvalidSplitConfig`, `NoSplitConfigured`, `InvalidAmount`, `Overflow`.
 
-**Events**: `SplitsConfigured`, `Distributed`.
+**Events**: `SplitsConfigured`, `Distributed`, `SplitsRemoved`.
 
 ### Creator Registry (`contracts/registry`)
 
@@ -185,11 +186,11 @@ Shares must be non-empty, contain no duplicate recipients, no zero-bps entries, 
 | `register_creator(verifier, channel_id, wallet, platform)` | verifier (upserts) | ✅ |
 | `get_creator(channel_id) -> CreatorRecord` | none (public read) | ✅ |
 | `is_verified(channel_id, wallet) -> bool` | none (public read) | ✅ |
-| `set_verifier(current, new)` | — | ⏳ stub |
+| `set_verifier(current, new)` | current verifier | ✅ |
 
 **Errors**: `NotInitialized`, `AlreadyInitialized`, `NotVerifier`, `ChannelNotFound`.
 
-**Events**: `CreatorRegistered`.
+**Events**: `CreatorRegistered`, `VerifierRotated`.
 
 ## Security Notes
 
@@ -252,7 +253,7 @@ DEPLOYER_IDENTITY=deployer VERIFIER_ADDRESS=<verifier-public-key> ./scripts/depl
 cargo test --workspace
 ```
 
-26 tests across the workspace, covering the happy path and the key authorization/validation failures for every implemented function — see the [Implementation Status](#implementation-status) table for what's covered vs. deferred. `common`'s `test_utils` module provides a shared Stellar Asset Contract test-token harness used by Escrow's and Splitter's tests.
+34 tests across the workspace, covering the happy path and the key authorization/validation failures for every implemented function — see the [Implementation Status](#implementation-status) table for what's covered vs. deferred. `common`'s `test_utils` module provides a shared Stellar Asset Contract test-token harness used by Escrow's and Splitter's tests.
 
 ## Linting & Formatting
 
