@@ -192,3 +192,37 @@ fn distribute_does_not_touch_a_different_depositors_stray_balance() {
     assert_eq!(token_client.balance(&client.address), stray_amount);
     assert_eq!(token_client.balance(&other_creator), 0);
 }
+
+#[test]
+fn remove_splits_clears_config_and_reverts_distribute_to_no_split_configured() {
+    let (env, client, creator) = setup();
+    client.configure_splits(
+        &creator,
+        &vec![
+            &env,
+            SplitShare {
+                recipient: creator.clone(),
+                bps: 10_000,
+            },
+        ],
+    );
+
+    client.remove_splits(&creator);
+
+    let result = client.try_get_split_config(&creator);
+    assert_eq!(result, Err(Ok(SplitterError::NoSplitConfigured)));
+
+    let admin = Address::generate(&env);
+    let depositor = Address::generate(&env);
+    let (token, _token_client, _sac_client) = create_token_contract(&env, &admin);
+    let distribute_result = client.try_distribute(&depositor, &token, &creator, &1_000);
+    assert_eq!(distribute_result, Err(Ok(SplitterError::NoSplitConfigured)));
+}
+
+#[test]
+fn remove_splits_with_no_config_fails() {
+    let (_env, client, creator) = setup();
+
+    let result = client.try_remove_splits(&creator);
+    assert_eq!(result, Err(Ok(SplitterError::NoSplitConfigured)));
+}

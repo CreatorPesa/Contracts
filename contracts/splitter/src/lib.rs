@@ -156,12 +156,19 @@ impl PaymentSplitter {
     }
 
     /// Removes a creator's split configuration, reverting future payments
-    /// to direct (unsplit) payouts.
-    ///
-    /// Deferred to the follow-up pass — trivial to implement but held back
-    /// so this pass stays focused on the configure/distribute happy path.
-    pub fn remove_splits(_env: Env, _creator: Address) {
-        todo!("remove_splits — deferred to follow-up pass, see README Implementation Status")
+    /// to direct (unsplit) payouts. Payments already distributed are
+    /// unaffected.
+    pub fn remove_splits(env: Env, creator: Address) -> Result<(), SplitterError> {
+        creator.require_auth();
+
+        let key = DataKey::SplitConfig(creator.clone());
+        if !env.storage().persistent().has(&key) {
+            return Err(SplitterError::NoSplitConfigured);
+        }
+        env.storage().persistent().remove(&key);
+
+        event::SplitsRemoved { creator }.publish(&env);
+        Ok(())
     }
 
     fn validate_shares(shares: &Vec<SplitShare>) -> Result<(), SplitterError> {

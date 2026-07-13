@@ -17,3 +17,10 @@ pub struct Distributed {
     pub amount: i128,
     pub depositor: Address,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SplitsRemoved {
+    #[topic]
+    pub creator: Address,
+}
