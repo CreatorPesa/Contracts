@@ -11,7 +11,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/your-org/creatorpesa-contracts"
+repository = "https://github.com/CreatorPesa/Contracts"
 
 [workspace.dependencies]
 soroban-sdk = "25.3.1"
