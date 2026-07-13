@@ -1,0 +1,8 @@
+[toolchain]
+channel = "stable"
+# soroban-sdk 25.x refuses to build for wasm32-unknown-unknown on Rust
+# 1.82+ (that target gained reference-types/multi-value features the
+# Soroban environment doesn't yet support) and requires wasm32v1-none
+# instead. See https://github.com/stellar/rs-soroban-sdk build.rs.
+targets = ["wasm32v1-none"]
+components = ["rustfmt", "clippy"]
