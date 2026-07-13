@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "common",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/your-org/creatorpesa-contracts"
+
+[workspace.dependencies]
+soroban-sdk = "25.3.1"
+creatorpesa-common = { path = "common" }
+
+# Soroban wasm contracts must stay small and deterministic; this profile
+# mirrors what `stellar contract build` / soroban-examples expect.
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+strip = "symbols"
+
+# Same as release but keeps debug assertions/logs for testnet troubleshooting.
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true
