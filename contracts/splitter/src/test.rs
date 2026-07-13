@@ -71,9 +71,10 @@ fn configure_splits_with_duplicate_recipient_fails() {
 fn distribute_with_no_config_fails() {
     let (env, client, creator) = setup();
     let admin = Address::generate(&env);
+    let depositor = Address::generate(&env);
     let (token, _token_client, _sac_client) = create_token_contract(&env, &admin);
 
-    let result = client.try_distribute(&token, &creator, &1_000);
+    let result = client.try_distribute(&depositor, &token, &creator, &1_000);
     assert_eq!(result, Err(Ok(SplitterError::NoSplitConfigured)));
 }
 
@@ -82,6 +83,7 @@ fn distribute_splits_atomically_with_dust_on_last_share() {
     let (env, client, creator) = setup();
     let collaborator = Address::generate(&env);
     let admin = Address::generate(&env);
+    let depositor = Address::generate(&env);
     let (token, token_client, sac_client) = create_token_contract(&env, &admin);
 
     // 1/3 + 2/3 bps split against an amount that doesn't divide evenly,
@@ -100,14 +102,93 @@ fn distribute_splits_atomically_with_dust_on_last_share() {
     client.configure_splits(&creator, &shares);
 
     let amount: i128 = 1_000;
-    sac_client.mint(&client.address, &amount);
+    sac_client.mint(&depositor, &amount);
+    token_client.approve(
+        &depositor,
+        &client.address,
+        &amount,
+        &(env.ledger().sequence() + 1),
+    );
 
-    client.distribute(&token, &creator, &amount);
+    client.distribute(&depositor, &token, &creator, &amount);
 
     let creator_balance = token_client.balance(&creator);
     let collaborator_balance = token_client.balance(&collaborator);
     assert_eq!(creator_balance, 333);
     assert_eq!(collaborator_balance, 667);
     assert_eq!(creator_balance + collaborator_balance, amount);
+    assert_eq!(token_client.balance(&depositor), 0);
     assert_eq!(token_client.balance(&client.address), 0);
+}
+
+#[test]
+fn distribute_cannot_exceed_depositors_allowance() {
+    let (env, client, creator) = setup();
+    let admin = Address::generate(&env);
+    let depositor = Address::generate(&env);
+    let (token, token_client, sac_client) = create_token_contract(&env, &admin);
+
+    client.configure_splits(
+        &creator,
+        &vec![
+            &env,
+            SplitShare {
+                recipient: creator.clone(),
+                bps: 10_000,
+            },
+        ],
+    );
+
+    // depositor holds funds but never approved the splitter to spend
+    // them — distribute must not be able to touch this balance at all,
+    // regardless of who calls it or what amount they claim.
+    let amount: i128 = 1_000;
+    sac_client.mint(&depositor, &amount);
+
+    let result = client.try_distribute(&depositor, &token, &creator, &amount);
+    assert!(result.is_err());
+    assert_eq!(token_client.balance(&depositor), amount);
+}
+
+#[test]
+fn distribute_does_not_touch_a_different_depositors_stray_balance() {
+    let (env, client, creator) = setup();
+    let other_creator = Address::generate(&env);
+    let admin = Address::generate(&env);
+    let honest_depositor = Address::generate(&env);
+    let (token, token_client, sac_client) = create_token_contract(&env, &admin);
+
+    client.configure_splits(
+        &creator,
+        &vec![
+            &env,
+            SplitShare {
+                recipient: creator.clone(),
+                bps: 10_000,
+            },
+        ],
+    );
+    client.configure_splits(
+        &other_creator,
+        &vec![
+            &env,
+            SplitShare {
+                recipient: other_creator.clone(),
+                bps: 10_000,
+            },
+        ],
+    );
+
+    // Tokens sitting directly in the splitter's own balance (e.g. sent by
+    // mistake, or left over from some unrelated interaction) must not be
+    // usable as ad-hoc funding for an unrelated creator's distribute call
+    // — the pull only ever draws on an explicit depositor allowance.
+    let stray_amount: i128 = 500;
+    sac_client.mint(&client.address, &stray_amount);
+
+    let claimed_amount: i128 = 500;
+    let result = client.try_distribute(&honest_depositor, &token, &other_creator, &claimed_amount);
+    assert!(result.is_err());
+    assert_eq!(token_client.balance(&client.address), stray_amount);
+    assert_eq!(token_client.balance(&other_creator), 0);
 }

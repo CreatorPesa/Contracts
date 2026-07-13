@@ -104,7 +104,7 @@ sequenceDiagram
     alt no dispute raised before window closes
         Sponsor->>Escrow: release(deal_id) [permissionless]
         alt splitter configured
-            Escrow->>Splitter: transfer + distribute(amount, creator)
+            Escrow->>Splitter: approve + distribute(amount, creator)
             Splitter->>Token: fan-out to collaborators
         else no splitter
             Escrow->>Token: transfer(escrow -> creator)
@@ -167,7 +167,7 @@ sequenceDiagram
 | Function | Auth | Status |
 |----------|------|--------|
 | `configure_splits(creator, shares)` | creator | ✅ |
-| `distribute(token, creator, amount)` | permissionless (push-then-fan-out) | ✅ |
+| `distribute(depositor, token, creator, amount)` | permissionless (pulls via depositor's allowance) | ✅ |
 | `get_split_config(creator) -> SplitConfig` | none (read) | ✅ |
 | `remove_splits(creator)` | — | ⏳ stub |
 

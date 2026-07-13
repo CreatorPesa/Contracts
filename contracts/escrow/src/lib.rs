@@ -314,8 +314,19 @@ impl Escrow {
 
         match &deal.splitter {
             Some(splitter_id) => {
-                token_client.transfer(&contract_address, splitter_id, &amount);
+                // Approve the splitter as spender for exactly this
+                // payout, then let it pull via transfer_from — the
+                // splitter never holds a pooled balance, so there's
+                // nothing here for an unrelated caller to misdirect. See
+                // the design note on PaymentSplitter::distribute.
+                token_client.approve(
+                    &contract_address,
+                    splitter_id,
+                    &amount,
+                    &(env.ledger().sequence() + 1),
+                );
                 PaymentSplitterClient::new(env, splitter_id).distribute(
+                    &contract_address,
                     &deal.token,
                     &deal.creator,
                     &amount,

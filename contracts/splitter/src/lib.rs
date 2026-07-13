@@ -3,10 +3,23 @@
 //! # Payment Splitter
 //!
 //! Stores per-creator split configurations and distributes incoming
-//! payments across collaborators atomically. Uses a push-then-fan-out
-//! pattern: callers (a fan-tip anchor, or Escrow's `release()`) transfer
-//! `amount` of `token` into the splitter's own balance *before* calling
-//! `distribute` — the splitter never pulls funds itself.
+//! payments across collaborators atomically. Uses an allowance-pull
+//! pattern: a depositor (a fan-tip anchor, or Escrow's `release()`)
+//! `approve`s this contract as spender on the token for `amount`, then
+//! calls `distribute`, which pulls via `transfer_from` and fans the funds
+//! straight out to the configured recipients — the splitter never holds a
+//! pooled token balance of its own.
+//!
+//! This is deliberate: an earlier design had depositors push funds into
+//! the splitter's own balance before calling `distribute`, which trusted
+//! the caller's `amount` against a single shared pool. Because that
+//! balance isn't attributed to any one depositor, any caller could invoke
+//! `distribute` for an unrelated creator and redirect whatever balance
+//! happened to be sitting in the contract — including funds a different
+//! depositor had pushed in for someone else. Routing every payout through
+//! a per-depositor allowance ties `distribute` to funds that specific
+//! depositor explicitly authorized for this exact call, so there is never
+//! an undesignated pool for a third party to draw from.
 
 pub mod error;
 mod event;
@@ -57,15 +70,25 @@ impl PaymentSplitter {
         Ok(())
     }
 
-    /// Distributes `amount` of `token` — which the caller must have
-    /// already transferred into this contract's own balance — across
-    /// `creator`'s configured shares in a single atomic operation.
+    /// Distributes `amount` of `token` across `creator`'s configured
+    /// shares in a single atomic operation, pulling the funds directly
+    /// from `depositor` via `transfer_from`.
+    ///
+    /// `depositor` must have already called `token.approve` on this
+    /// contract for at least `amount` (typically in the same transaction,
+    /// immediately before this call — e.g. Escrow's `release()` approves
+    /// then calls `distribute` back to back). Because the pull is bounded
+    /// by that specific allowance, `distribute` can stay permissionless:
+    /// whoever triggers it can only ever move funds `depositor` already
+    /// explicitly authorized for this call, never another depositor's
+    /// balance.
     ///
     /// Integer-division dust from the bps math is assigned to the last
     /// share so the full `amount` is always accounted for and nothing is
     /// left stuck in the contract.
     pub fn distribute(
         env: Env,
+        depositor: Address,
         token: Address,
         creator: Address,
         amount: i128,
@@ -98,7 +121,16 @@ impl PaymentSplitter {
             };
 
             if payout > 0 {
-                token_client.transfer(&contract_address, &share.recipient, &payout);
+                // Authorized by this contract's own require_auth as
+                // spender (auto-satisfied — this call itself is the
+                // direct invoker), consuming depositor's allowance rather
+                // than touching any balance this contract might hold.
+                token_client.transfer_from(
+                    &contract_address,
+                    &depositor,
+                    &share.recipient,
+                    &payout,
+                );
             }
             distributed = distributed
                 .checked_add(payout)
@@ -109,6 +141,7 @@ impl PaymentSplitter {
             creator,
             token,
             amount,
+            depositor,
         }
         .publish(&env);
         Ok(())

@@ -15,4 +15,5 @@ pub struct Distributed {
     pub creator: Address,
     pub token: Address,
     pub amount: i128,
+    pub depositor: Address,
 }
