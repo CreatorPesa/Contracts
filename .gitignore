@@ -1,0 +1,8 @@
+/target
+**/*.wasm
+**/test_snapshots/
+.env
+.env.local
+.soroban/
+.stellar/
+.DS_Store
