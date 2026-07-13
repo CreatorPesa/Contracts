@@ -76,6 +76,9 @@ where
     Ok(addr)
 }
 
+#[cfg(any(test, feature = "testutils"))]
+pub mod test_utils;
+
 #[cfg(test)]
 mod test {
     use super::*;
