@@ -4,6 +4,7 @@ members = [
     "common",
     "contracts/registry",
     "contracts/splitter",
+    "contracts/escrow",
 ]
 
 [workspace.package]
