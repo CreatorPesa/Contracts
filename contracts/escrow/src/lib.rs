@@ -25,7 +25,8 @@ mod event;
 mod types;
 
 use creatorpesa_common::{
-    bps_amount, initialize_singleton, require_singleton, BUMP_AMOUNT, BUMP_THRESHOLD,
+    bps_amount, initialize_singleton, require_singleton, rotate_singleton, BUMP_AMOUNT,
+    BUMP_THRESHOLD,
 };
 use creatorpesa_splitter::PaymentSplitterClient;
 use error::EscrowError;
@@ -294,14 +295,35 @@ impl Escrow {
         todo!("mutual-agreement resolution — deferred to follow-up pass, see README Implementation Status")
     }
 
-    /// Rotates the verifier address.
+    /// Rotates the verifier address. `current_verifier` must be the
+    /// currently-stored verifier and must sign the call.
     ///
-    /// Deferred to the follow-up pass — see Registry's `set_verifier` for
-    /// the same open question (single-step vs. propose/accept decision).
-    pub fn set_verifier(_env: Env, _current_verifier: Address, _new_verifier: Address) {
-        todo!(
-            "verifier key rotation — deferred to follow-up pass, see README Implementation Status"
-        )
+    /// Note this only rotates who can `attest_delivery` — it has no effect
+    /// on deals already funded with an `arbiter` set at `fund()` time.
+    ///
+    /// Single-step, not propose/accept — see `rotate_singleton`'s doc
+    /// comment for why, and the risk that implies for a typo'd
+    /// `new_verifier`.
+    pub fn set_verifier(
+        env: Env,
+        current_verifier: Address,
+        new_verifier: Address,
+    ) -> Result<(), EscrowError> {
+        rotate_singleton(
+            &env,
+            &DataKey::Verifier,
+            &current_verifier,
+            &new_verifier,
+            EscrowError::NotInitialized,
+            EscrowError::NotVerifier,
+        )?;
+
+        event::VerifierRotated {
+            previous: current_verifier,
+            new: new_verifier,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     /// Pays `amount` to the deal's creator — directly, or via the

@@ -261,3 +261,31 @@ fn fund_with_invalid_arbiter_fails() {
     );
     assert_eq!(result, Err(Ok(EscrowError::InvalidArbiter)));
 }
+
+#[test]
+fn set_verifier_by_current_verifier_rotates_and_old_key_loses_access() {
+    let s = setup();
+    let new_verifier = Address::generate(&s.env);
+    let deal_id = fund_deal(&s);
+
+    s.client.set_verifier(&s.verifier, &new_verifier);
+
+    let result = s.client.try_attest_delivery(&deal_id, &s.verifier);
+    assert_eq!(result, Err(Ok(EscrowError::NotVerifier)));
+
+    s.client.attest_delivery(&deal_id, &new_verifier);
+    assert_eq!(
+        s.client.get_deal(&deal_id).status,
+        DealStatus::DeliveryAttested
+    );
+}
+
+#[test]
+fn set_verifier_by_non_verifier_fails() {
+    let s = setup();
+    let impostor = Address::generate(&s.env);
+    let new_verifier = Address::generate(&s.env);
+
+    let result = s.client.try_set_verifier(&impostor, &new_verifier);
+    assert_eq!(result, Err(Ok(EscrowError::NotVerifier)));
+}

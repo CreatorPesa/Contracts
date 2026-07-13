@@ -17,7 +17,9 @@ mod error;
 mod event;
 mod types;
 
-use creatorpesa_common::{initialize_singleton, require_singleton, BUMP_AMOUNT, BUMP_THRESHOLD};
+use creatorpesa_common::{
+    initialize_singleton, require_singleton, rotate_singleton, BUMP_AMOUNT, BUMP_THRESHOLD,
+};
 use error::RegistryError;
 use soroban_sdk::{contract, contractimpl, Address, Env, String, Symbol};
 use types::{CreatorRecord, DataKey};
@@ -89,15 +91,32 @@ impl CreatorRegistry {
             .unwrap_or(false)
     }
 
-    /// Rotates the verifier address.
+    /// Rotates the verifier address. `current_verifier` must be the
+    /// currently-stored verifier and must sign the call.
     ///
-    /// Deferred to the follow-up pass: needs a decision on rotation
-    /// process (single-step vs. propose/accept two-step to avoid bricking
-    /// the registry on a typo'd address) before it's implemented.
-    pub fn set_verifier(_env: Env, _current_verifier: Address, _new_verifier: Address) {
-        todo!(
-            "verifier key rotation — deferred to follow-up pass, see README Implementation Status"
-        )
+    /// Single-step, not propose/accept — see `rotate_singleton`'s doc
+    /// comment for why, and the risk that implies for a typo'd
+    /// `new_verifier`.
+    pub fn set_verifier(
+        env: Env,
+        current_verifier: Address,
+        new_verifier: Address,
+    ) -> Result<(), RegistryError> {
+        rotate_singleton(
+            &env,
+            &DataKey::Verifier,
+            &current_verifier,
+            &new_verifier,
+            RegistryError::NotInitialized,
+            RegistryError::NotVerifier,
+        )?;
+
+        event::VerifierRotated {
+            previous: current_verifier,
+            new: new_verifier,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     fn require_verifier(env: &Env) -> Result<Address, RegistryError> {

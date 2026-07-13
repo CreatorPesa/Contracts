@@ -78,3 +78,30 @@ fn re_registration_upserts_wallet() {
     assert!(client.is_verified(&channel_id, &new_wallet));
     assert!(!client.is_verified(&channel_id, &old_wallet));
 }
+
+#[test]
+fn set_verifier_by_current_verifier_rotates_and_old_key_loses_access() {
+    let (env, client, verifier) = setup();
+    let new_verifier = Address::generate(&env);
+    let wallet = Address::generate(&env);
+    let channel_id = String::from_str(&env, "UC_test_channel_123");
+    let platform = Symbol::new(&env, "youtube");
+
+    client.set_verifier(&verifier, &new_verifier);
+
+    let result = client.try_register_creator(&verifier, &channel_id, &wallet, &platform);
+    assert_eq!(result, Err(Ok(RegistryError::NotVerifier)));
+
+    client.register_creator(&new_verifier, &channel_id, &wallet, &platform);
+    assert!(client.is_verified(&channel_id, &wallet));
+}
+
+#[test]
+fn set_verifier_by_non_verifier_fails() {
+    let (env, client, _verifier) = setup();
+    let impostor = Address::generate(&env);
+    let new_verifier = Address::generate(&env);
+
+    let result = client.try_set_verifier(&impostor, &new_verifier);
+    assert_eq!(result, Err(Ok(RegistryError::NotVerifier)));
+}

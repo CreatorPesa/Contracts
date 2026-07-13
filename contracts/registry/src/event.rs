@@ -7,3 +7,11 @@ pub struct CreatorRegistered {
     pub channel_id: String,
     pub wallet: Address,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifierRotated {
+    #[topic]
+    pub previous: Address,
+    pub new: Address,
+}

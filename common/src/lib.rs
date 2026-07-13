@@ -55,16 +55,49 @@ where
     Ok(())
 }
 
+/// Rotates a contract's singleton admin/verifier address in instance
+/// storage. Shared by Escrow and Registry's `set_verifier`, which differ
+/// only in their error enum.
+///
+/// Single-step: `current` must both match the stored address and sign the
+/// call, then `new` replaces it immediately. No propose/accept two-step —
+/// a typo'd `new` locks out the role with no recovery path, so callers
+/// must double-check `new` off-chain before submitting. Two-step rotation
+/// is real future hardening, deferred to keep this pass's storage layout
+/// unchanged.
+pub fn rotate_singleton<K, E>(
+    env: &Env,
+    key: &K,
+    current: &Address,
+    new: &Address,
+    not_initialized: E,
+    not_current: E,
+) -> Result<(), E>
+where
+    K: IntoVal<Env, Val>,
+{
+    let stored: Address = env.storage().instance().get(key).ok_or(not_initialized)?;
+    current.require_auth();
+    if *current != stored {
+        return Err(not_current);
+    }
+    env.storage().instance().set(key, new);
+    env.storage()
+        .instance()
+        .extend_ttl(BUMP_THRESHOLD, BUMP_AMOUNT);
+    Ok(())
+}
+
 /// Reads a contract's singleton admin/verifier address, refreshing
 /// instance storage's TTL on every call.
 ///
 /// Instance storage's TTL is otherwise only touched once, at
-/// `initialize` — routine activity (funding a deal, registering a
-/// creator) never re-extends it on its own, and neither Escrow nor
-/// Registry exposes a way to re-set the verifier later. Piggybacking the
-/// TTL refresh onto every authenticated read (this function is the sole
-/// place both contracts look up their verifier) keeps the entry alive for
-/// as long as the contract sees any verifier-gated activity at all.
+/// `initialize` (and now at `set_verifier`) — routine activity (funding a
+/// deal, registering a creator) never re-extends it on its own.
+/// Piggybacking the TTL refresh onto every authenticated read (this
+/// function is the sole place both contracts look up their verifier)
+/// keeps the entry alive for as long as the contract sees any
+/// verifier-gated activity at all.
 pub fn require_singleton<K, E>(env: &Env, key: &K, not_initialized: E) -> Result<Address, E>
 where
     K: IntoVal<Env, Val>,

@@ -46,3 +46,11 @@ pub struct DealRefunded {
     #[topic]
     pub deal_id: u64,
 }
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifierRotated {
+    #[topic]
+    pub previous: Address,
+    pub new: Address,
+}
