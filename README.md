@@ -241,10 +241,10 @@ make test
 ```bash
 docker compose up -d
 ./scripts/init_local_network.sh
-DEPLOYER_IDENTITY=deployer ./scripts/deploy.sh local
+DEPLOYER_IDENTITY=deployer VERIFIER_ADDRESS=<verifier-public-key> ./scripts/deploy.sh local
 ```
 
-`deploy.sh` builds, optimizes, and deploys all three contracts and prints their IDs. It does **not** yet call `initialize` for you or persist addresses to a tracked config file — that wiring is part of the deferred 40%.
+`deploy.sh` builds, optimizes, and deploys all three contracts, then calls `initialize` on Registry and Escrow immediately (set `VERIFIER_ADDRESS`) — deploy and init are kept in one script run so there's no window where an uninitialized contract sits on-chain for someone else to front-run. It does **not** yet persist addresses to a tracked config file — that wiring is part of the deferred 40%.
 
 ## Testing
 
